@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STM32 感知三件套 · 交互实验室</title>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#111823; --panel2:#0d131c; --line:#1e2a3a;
+    --txt:#d7e2ef; --dim:#8496aa; --cyan:#22d3ee; --green:#4ade80;
+    --amber:#fbbf24; --red:#f87171; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 20% -10%,#10202c 0%,var(--bg) 55%);
+    color:var(--txt); font:15px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  }
+  header{padding:26px 20px 0; max-width:1240px; margin:0 auto}
+  h1{margin:0 0 6px; font-size:26px; letter-spacing:.5px}
+  h1 span{color:var(--cyan)}
+  .sub{margin:0; color:var(--dim); font-size:14px}
+  .tabs{display:flex; gap:8px; flex-wrap:wrap; margin:20px 0 0; border-bottom:1px solid var(--line)}
+  .tab-btn{
+    background:transparent; color:var(--dim); border:1px solid transparent; border-bottom:none;
+    padding:10px 18px; font-size:15px; cursor:pointer; border-radius:10px 10px 0 0;
+  }
+  .tab-btn:hover{color:var(--txt)}
+  .tab-btn.active{color:var(--cyan); background:var(--panel); border-color:var(--line)}
+  main{max-width:1240px; margin:0 auto; padding:22px 20px 60px}
+  .panel{display:none}
+  .panel.active{display:block}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px}
+  .card h2{margin:0 0 4px; font-size:17px}
+  .card h3{margin:18px 0 8px; font-size:14px; color:var(--cyan); font-weight:600}
+  .muted{color:var(--dim); font-size:13px; margin:4px 0 0}
+  .sim-grid{display:grid; grid-template-columns:300px minmax(320px,1fr) minmax(320px,1fr); gap:16px; align-items:start}
+  @media (max-width:1080px){ .sim-grid{grid-template-columns:1fr 1fr} .controls{grid-column:1/-1} }
+  @media (max-width:720px){ .sim-grid{grid-template-columns:1fr} }
+  .controls label{display:block; font-size:13px; color:var(--dim); margin:14px 0 4px}
+  .controls .val{color:var(--txt); font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%; accent-color:var(--cyan)}
+  select,button{font:inherit}
+  select{width:100%; background:var(--panel2); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:7px 8px}
+  .btn{
+    background:var(--panel2); color:var(--txt); border:1px solid var(--line);
+    border-radius:9px; padding:8px 14px; cursor:pointer;
+  }
+  .btn:hover{border-color:var(--cyan); color:var(--cyan)}
+  .btn.primary{background:#0e3b45; border-color:#137a8a; color:#c3f7ff}
+  .btn.primary:hover{background:#12525f}
+  .row-btns{display:flex; gap:8px; flex-wrap:wrap; margin-top:16px}
+  .switch{display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:var(--dim)}
+  .readout{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px}
+  .readout div{background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 10px}
+  .readout b{display:block; color:var(--cyan); font-size:18px; font-variant-numeric:tabular-nums}
+  .readout span{font-size:12px; color:var(--dim)}
+
+  /* ---- LCD 镜像 ---- */
+  .lcd-wrap{display:flex; flex-direction:column; gap:10px; align-items:center}
+  .lcd-frame{width:100%; max-width:480px; aspect-ratio:1; background:#05070a; border:12px solid #1b2533;
+    border-radius:16px; box-shadow:0 10px 30px #0009, inset 0 0 0 2px #000; padding:0; overflow:hidden}
+  .lcd{position:relative; width:480px; height:480px; background:#000; font:24px/32px Consolas,"Courier New",monospace;
+    color:#e6edf5; white-space:pre; letter-spacing:0; transform-origin:top left}
+  .lcd .l{position:absolute; color:#7fd4ff}
+  .lcd .v{position:absolute; color:#7dff9b; font-variant-numeric:tabular-nums}
+  .lcd .t{position:absolute; color:#ffe27a}
+  .lcd .g{position:absolute; color:#8b9bb0; font-size:21px}
+  .lcd .r{position:absolute; color:#ff7b7b}
+  .lcd .w{position:absolute; color:#fff}
+
+  /* ---- 波形 ---- */
+  canvas{width:100%; height:auto; display:block; border-radius:10px; background:#0b1017; border:1px solid var(--line)}
+  .chart-title{font-size:13px; color:var(--dim); margin:14px 0 6px}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--dim); margin-top:6px}
+  .dot{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:middle}
+
+  /* ---- 任务/提示 ---- */
+  .tasks{margin:10px 0 0; padding-left:18px; color:var(--dim); font-size:13px}
+  .tasks li{margin:6px 0}
+  .tasks b{color:var(--amber); font-weight:600}
+  .note{background:#0d1a20; border-left:3px solid var(--cyan); border-radius:0 8px 8px 0; padding:10px 12px; font-size:13px; color:#9fb6c8; margin-top:14px}
+
+  /* ---- 串口 ---- */
+  .serial-grid{display:grid; grid-template-columns:minmax(340px,1fr) minmax(340px,1.15fr); gap:16px}
+  @media (max-width:900px){ .serial-grid{grid-template-columns:1fr} }
+  .status{font:13px/1.5 Consolas,monospace; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 10px; color:var(--dim); margin-top:12px}
+  .status.ok{color:var(--green); border-color:#1d4a2d}
+  .status.err{color:var(--red); border-color:#4a1d1d}
+  table{width:100%; border-collapse:collapse; font-size:13px}
+  th,td{text-align:left; padding:7px 8px; border-bottom:1px solid var(--line)}
+  th{color:var(--dim); font-weight:600}
+  td.num{font-variant-numeric:tabular-nums; color:var(--green)}
+  .log{height:150px; overflow:auto; background:#080c12; border:1px solid var(--line); border-radius:8px;
+    font:12px/1.5 Consolas,monospace; padding:8px; color:#8aa0b5; white-space:pre}
+  .kv{display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; margin-top:12px}
+  .kv div{background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:8px 10px}
+  .kv span{display:block; font-size:11px; color:var(--dim)}
+  .kv b{font-size:16px; color:var(--cyan); font-variant-numeric:tabular-nums}
+
+  /* ---- 测验 ---- */
+  .quiz-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:14px}
+  @media (max-width:520px){ .quiz-grid{grid-template-columns:1fr} }
+  .q{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px}
+  .q p{margin:0 0 12px; font-size:14px}
+  .q .idx{color:var(--cyan); font-weight:700; margin-right:6px}
+  .opt{display:block; width:100%; text-align:left; background:var(--panel2); border:1px solid var(--line);
+    color:var(--txt); border-radius:8px; padding:9px 11px; margin:7px 0; cursor:pointer; font-size:13.5px}
+  .opt:hover{border-color:var(--cyan)}
+  .opt.good{border-color:#2f7d4b; background:#0e2a1b; color:#b7f7cd}
+  .opt.bad{border-color:#8a3333; background:#2a1010; color:#ffc0c0}
+  .why{display:none; margin-top:10px; font-size:13px; color:#a9c0d3; border-top:1px dashed var(--line); padding-top:10px}
+  .q.done .why{display:block}
+  .score{position:sticky; top:0; z-index:2; float:right; background:#0e3b45; border:1px solid #137a8a;
+    color:#c3f7ff; padding:6px 12px; border-radius:999px; font-size:13px}
+
+  /* ---- 速查 ---- */
+  .ref-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:16px}
+  code{background:#0a1219; border:1px solid var(--line); border-radius:5px; padding:1px 5px; font-family:Consolas,monospace; font-size:12.5px}
+  pre{background:#080c12; border:1px solid var(--line); border-radius:10px; padding:12px; overflow:auto; font:12.5px/1.55 Consolas,monospace; color:#b9cde0}
+  .blue{color:#7fd4ff}.green{color:#7dff9b}.amber{color:#ffe27a}.red{color:#ff9d9d}
+  footer{max-width:1240px; margin:0 auto; padding:0 20px 40px; color:#52657a; font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>STM32 感知三件套 · <span>交互实验室</span></h1>
+  <p class="sub">屏幕 / 编码器 / 陀螺仪 —— 先把原理玩明白，再去看 <code>main.c</code>，代码就变成“翻译”而不是“咒语”。</p>
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="sim">① 虚拟台架</button>
+    <button class="tab-btn" data-tab="serial">② 串口示波器</button>
+    <button class="tab-btn" data-tab="quiz">③ 随堂测验</button>
+    <button class="tab-btn" data-tab="ref">④ 速查卡</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ==================================================================== -->
+<!-- TAB 1 : 虚拟台架                                                      -->
+<!-- ==================================================================== -->
+<section class="panel active" id="tab-sim">
+  <div class="sim-grid">
+
+    <!-- 控制区 -->
+    <div class="card controls">
+      <h2>虚拟台架</h2>
+      <p class="muted">拖动滑块 = 用手转轮子 / 转动小车。屏幕上的数字就是 <code>main.c</code> 会画出来的样子。</p>
+
+      <label>左轮真实转速 <span class="val" id="vRpmL">0</span> r/min</label>
+      <input type="range" id="rpmL" min="-200" max="200" step="1" value="0">
+
+      <label>右轮真实转速 <span class="val" id="vRpmR">0</span> r/min</label>
+      <input type="range" id="rpmR" min="-200" max="200" step="1" value="0">
+
+      <label>测速周期（<code>Encoder_UpdateSpeedMs</code> 的入参）</label>
+      <select id="sampleMs">
+        <option value="20">20 ms（控制环常用）</option>
+        <option value="50">50 ms</option>
+        <option value="100" selected>100 ms（本程序）</option>
+        <option value="200">200 ms</option>
+      </select>
+
+      <label>陀螺仪 Z 轴真实角速度 <span class="val" id="vGz">0.0</span> °/s</label>
+      <input type="range" id="gz" min="-300" max="300" step="1" value="0">
+
+      <label>零偏（芯片静止时的假读数） <span class="val" id="vBias">0.0</span> °/s</label>
+      <input type="range" id="bias" min="0" max="5" step="0.1" value="0">
+
+      <div class="switch"><input type="checkbox" id="noise" checked><label for="noise" style="margin:0">叠加测量噪声</label></div>
+      <div class="switch"><input type="checkbox" id="unplug"><label for="unplug" style="margin:0">模拟陀螺仪未连接（看 FAIL 重试）</label></div>
+
+      <div class="row-btns">
+        <button class="btn primary" id="pause">暂停</button>
+        <button class="btn" id="zero">清零位置/角度</button>
+      </div>
+
+      <div class="readout">
+        <div><b id="roRpmL">0.00</b><span>左轮测量 rpm（×100 显示）</span></div>
+        <div><b id="roRpmR">0.00</b><span>右轮测量 rpm</span></div>
+        <div><b id="roGz">0.0</b><span>Z 轴测量 °/s</span></div>
+        <div><b id="roAngle">0.0</b><span>角速度积分角度 °</span></div>
+      </div>
+
+      <div class="note">角度是“陀螺仪读数 × 时间”累加出来的。零偏不为 0 时，即使小车没转，角度也会一直漂——这就是为什么陀螺仪必须做零偏校准。</div>
+    </div>
+
+    <!-- 屏幕 + 波形 -->
+    <div class="card">
+      <h2>屏幕镜像（240×240）</h2>
+      <p class="muted">和 <code>main()</code> 里的显示代码一一对应：标签只画一次，循环里只更新数字。</p>
+      <div class="lcd-wrap">
+        <div class="lcd-frame">
+          <div class="lcd" id="lcd">
+            <div class="t" style="left:16px;top:0">SENSOR MONITOR</div>
+
+            <div class="l" style="left:16px;top:32px">ENC-L cnt</div>
+            <div class="v" style="left:192px;top:32px" id="lcdCntL">0</div>
+
+            <div class="l" style="left:16px;top:64px">      rpm</div>
+            <div class="w" style="left:192px;top:64px" id="lcdRpmL">0.00</div>
+
+            <div class="l" style="left:16px;top:96px">ENC-R cnt</div>
+            <div class="v" style="left:192px;top:96px" id="lcdCntR">0</div>
+
+            <div class="l" style="left:16px;top:128px">      rpm</div>
+            <div class="w" style="left:192px;top:128px" id="lcdRpmR">0.00</div>
+
+            <div class="l" style="left:16px;top:160px">GYRO   dps</div>
+
+            <div class="l" style="left:16px;top:192px">  X</div>
+            <div class="v" style="left:80px;top:192px" id="lcdGx">0.0</div>
+
+            <div class="l" style="left:16px;top:224px">  Y</div>
+            <div class="v" style="left:80px;top:224px" id="lcdGy">0.0</div>
+
+            <div class="l" style="left:16px;top:256px">  Z</div>
+            <div class="v" style="left:80px;top:256px" id="lcdGz">0.0</div>
+
+            <div class="l" style="left:16px;top:288px">ACC mg  Z</div>
+            <div class="v" style="left:192px;top:288px" id="lcdAcc">1000</div>
+
+            <div class="l" style="left:16px;top:320px">TEMP  C</div>
+            <div class="v" style="left:192px;top:320px" id="lcdTemp">25.3</div>
+
+            <div class="l" style="left:16px;top:352px">BMI160</div>
+            <div class="v" style="left:144px;top:352px" id="lcdBmi">OK</div>
+          </div>
+        </div>
+        <div class="muted" style="text-align:center">
+          显示值全部来自整数：rpm 放大 100 倍，陀螺仪 1 位小数，温度 1 位小数。
+        </div>
+      </div>
+    </div>
+
+    <!-- 图表 -->
+    <div class="card">
+      <h2>正交波形与曲线</h2>
+      <p class="muted">A/B 两相相差 90°。谁在前，计数器就朝哪个方向加。</p>
+      <canvas id="quad" width="560" height="170"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#22d3ee"></i>A 相</span>
+        <span><i class="dot" style="background:#a78bfa"></i>B 相</span>
+        <span id="quadDir">方向：停止</span>
+      </div>
+
+      <div class="chart-title">转速曲线（rpm，最近 10 秒）</div>
+      <canvas id="chartRpm" width="560" height="170"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#4ade80"></i>左轮</span>
+        <span><i class="dot" style="background:#fbbf24"></i>右轮</span>
+      </div>
+
+      <div class="chart-title">Z 轴角速度（°/s）与积分角度（°）</div>
+      <canvas id="chartGz" width="560" height="170"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#22d3ee"></i>角速度</span>
+        <span><i class="dot" style="background:#f87171"></i>积分角度（右轴示意）</span>
+      </div>
+
+      <h3>动手任务</h3>
+      <ol class="tasks">
+        <li>把测速周期从 <b>200ms</b> 依次改到 <b>20ms</b>，让转速保持 10 r/min，观察测量值跳动。</li>
+        <li>只把左轮推到 60，右轮回 0，看两路位置谁在变。</li>
+        <li>把零偏调到 <b>2.0</b>，然后把角速度归零，看积分角度如何“自己走”。</li>
+        <li>勾选“未连接”，对照屏幕上的 <code>FAIL</code>，想一想主循环里为什么还能继续显示编码器。</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================================== -->
+<!-- TAB 2 : 串口示波器                                                    -->
+<!-- ==================================================================== -->
+<section class="panel" id="tab-serial">
+  <div class="serial-grid">
+    <div class="card">
+      <h2>连接开发板（进阶）</h2>
+      <p class="muted">基础例程只做屏幕显示，没有串口输出。如果你想看曲线，先完成作业第 6 题：给 <code>main.c</code> 加几行 USART1（PA9/PA10，115200）CSV 输出。然后用 Chrome / Edge 打开本页，点击连接，选择对应的 COM 口。</p>
+      <div class="row-btns">
+        <button class="btn primary" id="btnConnect">连接串口</button>
+        <button class="btn" id="btnDisconnect">断开</button>
+        <button class="btn" id="btnDemo">演示数据</button>
+        <button class="btn" id="btnExport">导出 CSV</button>
+      </div>
+      <div class="status" id="serStatus">未连接。没有硬件时，点“演示数据”也能看到完整效果。</div>
+
+      <h3>最新一帧</h3>
+      <div class="kv">
+        <div><span>位置 L / R</span><b id="sPos">0 / 0</b></div>
+        <div><span>转速 L (rpm)</span><b id="sRpmL">0.00</b></div>
+        <div><span>转速 R (rpm)</span><b id="sRpmR">0.00</b></div>
+        <div><span>GZ (°/s)</span><b id="sGz">0.0</b></div>
+        <div><span>AZ (mg)</span><b id="sAz">0</b></div>
+        <div><span>温度 (°C)</span><b id="sTemp">0.0</b></div>
+      </div>
+
+      <h3>收到的行</h3>
+      <div class="log" id="serLog">等待数据…</div>
+    </div>
+
+    <div class="card">
+      <h2>实时曲线</h2>
+      <p class="muted">表头格式：<code>t_ms,posL,posR,rpmL,rpmR,gx,gy,gz,ax,ay,az,temp,bmi</code>。解析器也兼容只有数字的旧格式。</p>
+
+      <div class="chart-title">双轮转速 rpm</div>
+      <canvas id="serRpm" width="560" height="190"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#4ade80"></i>左轮</span>
+        <span><i class="dot" style="background:#fbbf24"></i>右轮</span>
+      </div>
+
+      <div class="chart-title">Z 轴角速度 °/s</div>
+      <canvas id="serGz" width="560" height="170"></canvas>
+
+      <div class="note">
+        浏览器只在安全上下文里开放 Web Serial：<code>http://localhost</code> 或 <code>https://</code>。直接双击 <code>file://</code> 打开时，连接按钮可能不可用，此时可先在本目录运行
+        <code>python -m http.server 8000</code>，再访问 <code>http://localhost:8000/sensor-lab.html</code>。
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================================== -->
+<!-- TAB 3 : 随堂测验                                                      -->
+<!-- ==================================================================== -->
+<section class="panel" id="tab-quiz">
+  <div class="card" style="margin-bottom:16px">
+    <h2>随堂测验 <span class="score" id="score">0 / 0</span></h2>
+    <p class="muted">点选项立即判分并给出解释。做错的题，回到“虚拟台架”动手验证一遍，比背答案有用。</p>
+  </div>
+  <div class="quiz-grid" id="quizGrid"></div>
+</section>
+
+<!-- ==================================================================== -->
+<!-- TAB 4 : 速查卡                                                       -->
+<!-- ==================================================================== -->
+<section class="panel" id="tab-ref">
+  <div class="ref-grid">
+
+    <div class="card">
+      <h2>接线与资源</h2>
+      <table>
+        <tr><th>外设</th><th>信号</th><th>引脚</th><th>片上资源</th></tr>
+        <tr><td>屏幕</td><td>SCK / SDA</td><td>PB3 / PB5</td><td>SPI3</td></tr>
+        <tr><td>屏幕</td><td>CS / DC / BL</td><td>PA15 / PD13 / PD12</td><td>GPIO</td></tr>
+        <tr><td>左编码器</td><td>A / B</td><td>PA0 / PA1</td><td>TIM5_CH1/CH2</td></tr>
+        <tr><td>右编码器</td><td>A / B</td><td>PE9 / PE11</td><td>TIM1_CH1/CH2</td></tr>
+        <tr><td>BMI160</td><td>SCK/MISO/MOSI</td><td>PB13/PB14/PB15</td><td>SPI2</td></tr>
+        <tr><td>BMI160</td><td>CS</td><td>PB12</td><td>GPIO 软件片选</td></tr>
+        <tr><td>调试串口</td><td>TX / RX</td><td>PA9 / PA10</td><td>USART1</td></tr>
+        <tr><td>五向键</td><td>中键</td><td>PB11</td><td>GPIO 上拉输入</td></tr>
+      </table>
+      <p class="muted" style="margin-top:10px">CS 必须外部上拉 10k 到 3.3V：上电瞬间 CSB 电平决定 BMI160 进 SPI 还是 I2C。</p>
+    </div>
+
+    <div class="card">
+      <h2>单位与换算</h2>
+      <table>
+        <tr><th>量</th><th>程序里的整数</th><th>换算</th></tr>
+        <tr><td>编码器位置</td><td>280 计数</td><td>输出轴 1 圈 = 7 脉冲 × 4 倍频 × 1:10</td></tr>
+        <tr><td>轮速</td><td>rpm × 100</td><td>12345 → 123.45 r/min</td></tr>
+        <tr><td>转速公式</td><td>Δcount</td><td>rpm = Δcount × 60000 / (280 × Δt_ms)</td></tr>
+        <tr><td>陀螺仪</td><td>mdps</td><td>-12345 → -12.345 °/s</td></tr>
+        <tr><td>加速度</td><td>mg</td><td>1000 → 1 g</td></tr>
+        <tr><td>温度</td><td>0.1 °C</td><td>253 → 25.3 °C</td></tr>
+      </table>
+      <p class="muted" style="margin-top:10px">全部用整数：Cortex-M4 没有硬件双精度，浮点又慢又占 Flash，定点数在控制环里是标准做法。</p>
+    </div>
+
+    <div class="card">
+      <h2>屏幕 API（lcd_spi_154.h）</h2>
+      <table>
+        <tr><th>函数</th><th>作用</th><th>关键点</th></tr>
+        <tr><td><code>SPI_LCD_Init</code></td><td>SPI3 + ST7789 上电序列</td><td>内部等 120ms、开背光、清屏</td></tr>
+        <tr><td><code>LCD_SetDirection</code></td><td>横屏/竖屏/翻转</td><td>本程序用 <code>Direction_H</code></td></tr>
+        <tr><td><code>LCD_SetColor</code> / <code>LCD_SetBackColor</code></td><td>画笔色 / 背景色</td><td>传 24 位 RGB，驱动转 565</td></tr>
+        <tr><td><code>LCD_Clear</code></td><td>整屏填背景色</td><td>慢，别在循环里频繁调用</td></tr>
+        <tr><td><code>LCD_SetAsciiFont</code></td><td>选 ASCII 字库</td><td><code>ASCII_Font16</code>：8×16，每行 30 字</td></tr>
+        <tr><td><code>LCD_DisplayString</code></td><td>画字符串</td><td>带背景，直接覆盖旧内容</td></tr>
+        <tr><td><code>LCD_DisplayNumber</code> / <code>LCD_DisplayDecimals</code></td><td>画整数 / 小数</td><td>用 <code>sprintf</code>，注意补位</td></tr>
+        <tr><td><code>LCD_ClearRect</code></td><td>局部清屏</td><td>刷新局部区域时用</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>编码器 API（encoder.h）</h2>
+      <table>
+        <tr><th>函数</th><th>作用</th><th>注意</th></tr>
+        <tr><td><code>Encoder_Init</code></td><td>GPIO + TIM5/TIM1 编码器模式</td><td>上电调用一次</td></tr>
+        <tr><td><code>Encoder_GetCount</code></td><td>读 16 位 CNT（带符号）</td><td>会回绕，不适合做总里程</td></tr>
+        <tr><td><code>Encoder_GetDelta</code></td><td>上个周期的计数增量</td><td>测速、累加位置都用它</td></tr>
+        <tr><td><code>Encoder_UpdateSpeedMs</code></td><td>按真实间隔刷新两路速度</td><td>传实际毫秒数，别写死 100</td></tr>
+        <tr><td><code>Encoder_GetSpeed</code></td><td>读 rpm × 100</td><td>先 Update 再 Get</td></tr>
+        <tr><td><code>Encoder_Reset</code></td><td>计数器与测速历史清零</td><td>清零后下一帧不会跳变</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>BMI160 API（bmi160.h）</h2>
+      <table>
+        <tr><th>函数</th><th>作用</th><th>注意</th></tr>
+        <tr><td><code>BMI160_Init</code></td><td>SPI2 + 软复位 + 启动</td><td>约 110ms；失败返回错误码</td></tr>
+        <tr><td><code>BMI160_IsDataReady</code></td><td>查 STATUS 的两位 drdy</td><td>1 = 加速度和陀螺都有新数据</td></tr>
+        <tr><td><code>BMI160_ReadAll</code></td><td>一次读 12 字节并换算</td><td>acc 单位 mg，gyr 单位 mdps</td></tr>
+        <tr><td><code>BMI160_ReadRaw</code></td><td>只出原始码值</td><td>调试换算系数时用</td></tr>
+        <tr><td><code>BMI160_ReadTempX10</code></td><td>芯片温度</td><td>0.1°C，精度一般</td></tr>
+        <tr><td><code>BMI160_SetAccRange</code> / <code>SetGyrRange</code></td><td>改量程</td><td>换算表会跟着变</td></tr>
+        <tr><td><code>BMI160_GetErrorReg</code></td><td>读 ERR_REG</td><td>0xFF = 通信断了</td></tr>
+        <tr><td><code>BMI160_ReadChipId</code></td><td>读 CHIP_ID</td><td>0xD8（兼容片可能 0x12）</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>常见现象 → 原因</h2>
+      <table>
+        <tr><th>现象</th><th>先查什么</th></tr>
+        <tr><td>屏幕全黑</td><td>背光 PD12、3.3V、CS/DC 接线、SPI3 是否初始化</td></tr>
+        <tr><td>屏幕花屏/错位</td><td>SPI 模式、方向寄存器 0x36、坐标是否越界</td></tr>
+        <tr><td>转速符号反了</td><td>A/B 两相对调，或电机安装方向（改符号宏，不要改接线）</td></tr>
+        <tr><td>低速时转速乱跳</td><td>测速周期太短、计数分辨率不够、电源干扰</td></tr>
+        <tr><td>BMI160 初始化失败</td><td>CHIP_ID、CS 上拉、SPI Mode 0、5.25MHz、是否插成 BMI270</td></tr>
+        <tr><td>Z 轴不是 1000mg</td><td>没放平、量程换算系数、芯片没启动</td></tr>
+        <tr><td>陀螺仪静止不为 0</td><td>零偏正常，需要上电校准/运行时估计</td></tr>
+        <tr><td>角度越走越偏</td><td>零偏 + 积分漂移，长时间要用加速度计/磁力计融合</td></tr>
+      </table>
+    </div>
+
+  </div>
+</section>
+
+</main>
+
+<footer>
+  教学演示页 · 屏幕布局与 <code>MY/main.c</code> 一致 · 串口部分为进阶扩展 · 无需联网，可直接用浏览器打开。
+</footer>
+
+<script>
+/* =====================================================================
+   通用
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt = (v, d) => {
+  const s = Math.abs(v).toFixed(d);
+  return (v < 0 ? '-' : '') + s;
+};
+const pad = (s, n) => String(s).padStart(n, ' ');
+
+/* 标签页切换（支持 #serial / #quiz / #ref 直接打开某一页） */
+function activateTab(name) {
+  const btn = document.querySelector('.tab-btn[data-tab="' + name + '"]');
+  if (!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  $('tab-' + name).classList.add('active');
+  if (name === 'sim') fitLcd();
+}
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activateTab(btn.dataset.tab);
+    try { history.replaceState(null, '', '#' + btn.dataset.tab); } catch (e) {}
+  });
+});
+
+/* =====================================================================
+   ① 虚拟台架
+   ===================================================================== */
+const CPR = 280;               // 输出轴一圈计数
+const sim = {
+  running: true,
+  trueRpmL: 0, trueRpmR: 0,
+  posL: 0, posR: 0, fracL: 0, fracR: 0,
+  sampleMs: 100,
+  lastSampleT: 0, lastPosL: 0, lastPosR: 0,
+  rpmL: 0, rpmR: 0,
+  gzTrue: 0, bias: 0, noise: true, unplug: false,
+  gzMeas: 0, angle: 0,
+  accZ: 1000,
+  upMs: 0,
+  frames: 0,
+  histRpmL: [], histRpmR: [], histGz: [], histAngle: [],
+  lastHistT: 0,
+  phase: 0,
+  lastTick: performance.now()
+};
+
+function simTick() {
+  const now = performance.now();
+  let dt = (now - sim.lastTick) / 1000;
+  sim.lastTick = now;
+  dt = clamp(dt, 0, 0.1);
+  if (!sim.running) return;
+
+  sim.upMs += dt * 1000;
+
+  /* --- 编码器：真实世界是整数计数，先累加“小数脉冲”，满 1 才加计数 --- */
+  sim.fracL += (sim.trueRpmL / 60) * CPR * dt;
+  let incL = Math.trunc(sim.fracL);
+  sim.fracL -= incL;
+  sim.posL += incL;
+
+  sim.fracR += (sim.trueRpmR / 60) * CPR * dt;
+  let incR = Math.trunc(sim.fracR);
+  sim.fracR -= incR;
+  sim.posR += incR;
+
+  /* --- 按设定周期采样，用“实际经过的毫秒数”算速度，和固件一致 --- */
+  const elapsed = sim.upMs - sim.lastSampleT;
+  if (elapsed >= sim.sampleMs) {
+    const dL = sim.posL - sim.lastPosL;
+    const dR = sim.posR - sim.lastPosR;
+    sim.rpmL = (dL / CPR) * (60000 / elapsed);
+    sim.rpmR = (dR / CPR) * (60000 / elapsed);
+    sim.lastPosL = sim.posL;
+    sim.lastPosR = sim.posR;
+    sim.lastSampleT = sim.upMs;
+  }
+
+  /* --- 陀螺仪：真实角速度 + 零偏 + 噪声；读不到就保持 0 --- */
+  if (sim.unplug) {
+    sim.gzMeas = 0;
+    sim.accZ = 0;
+  } else {
+    const n = sim.noise ? (Math.random() - 0.5) * 0.8 : 0;
+    sim.gzMeas = sim.gzTrue + sim.bias + n;
+    sim.accZ = 1000 + (sim.noise ? (Math.random() - 0.5) * 12 : 0);
+    sim.frames += dt * 200;                    // 200Hz 输出
+  }
+  sim.angle += sim.gzMeas * dt;
+
+  /* --- 波形相位：波形跟着轮子转，方向取左轮，左轮不动就看右轮 --- */
+  const dirSource = sim.trueRpmL !== 0 ? sim.trueRpmL : sim.trueRpmR;
+  const dir = Math.sign(dirSource);
+  sim.phase += (Math.abs(sim.trueRpmL) + Math.abs(sim.trueRpmR)) / 2 * 0.06 * dir * dt * 60;
+
+  /* --- 曲线历史，10Hz 采样，保留 10 秒 --- */
+  if (sim.upMs - sim.lastHistT >= 100) {
+    sim.lastHistT = sim.upMs;
+    pushHist(sim.histRpmL, sim.rpmL);
+    pushHist(sim.histRpmR, sim.rpmR);
+    pushHist(sim.histGz, sim.gzMeas);
+    pushHist(sim.histAngle, sim.angle);
+  }
+}
+
+function pushHist(arr, v) {
+  arr.push(v);
+  if (arr.length > 100) arr.shift();
+}
+
+function updateLcd() {
+  $('lcdCntL').textContent = pad(sim.posL, 8);
+  $('lcdCntR').textContent = pad(sim.posR, 8);
+  $('lcdRpmL').textContent = fmt(sim.rpmL, 2);
+  $('lcdRpmR').textContent = fmt(sim.rpmR, 2);
+  $('lcdGx').textContent = '0.0';
+  $('lcdGy').textContent = '0.0';
+  $('lcdGz').textContent = sim.unplug ? '0.0' : fmt(sim.gzMeas, 1);
+  $('lcdAcc').textContent = sim.unplug ? '0' : String(Math.round(sim.accZ));
+  $('lcdTemp').textContent = '25.3';
+
+  const bmi = $('lcdBmi');
+  if (sim.unplug) {
+    bmi.textContent = 'FAIL';
+    bmi.style.color = '#ff7b7b';
+  } else {
+    bmi.textContent = 'OK';
+    bmi.style.color = '#7dff9b';
+  }
+
+  $('roRpmL').textContent = fmt(sim.rpmL, 2);
+  $('roRpmR').textContent = fmt(sim.rpmR, 2);
+  $('roGz').textContent = fmt(sim.gzMeas, 1);
+  $('roAngle').textContent = fmt(sim.angle, 1);
+}
+
+/* 滚动示波器风格曲线 */
+function drawChart(canvas, series, yMin, yMax, unit) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const L = 46, R = 10, T = 12, B = 20;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0b1017';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = '#1b2735';
+  ctx.lineWidth = 1;
+  ctx.font = '11px Consolas, monospace';
+  ctx.fillStyle = '#6b7f94';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const y = T + (H - T - B) * i / 4;
+    ctx.beginPath();
+    ctx.moveTo(L, y);
+    ctx.lineTo(W - R, y);
+    ctx.stroke();
+    const v = yMax - (yMax - yMin) * i / 4;
+    ctx.fillText(v.toFixed(0), L - 6, y + 4);
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L, T, W - L - R, H - T - B);
+  ctx.clip();
+
+  series.forEach(s => {
+    const data = s.data;
+    if (data.length < 2) return;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < data.length; i++) {
+      const x = L + (W - L - R) * i / 99;
+      const y = T + (H - T - B) * (1 - (clamp(data[i], yMin, yMax) - yMin) / (yMax - yMin));
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  ctx.fillStyle = '#6b7f94';
+  ctx.textAlign = 'left';
+  ctx.fillText(unit, L, H - 5);
+}
+
+/* 正交波形 */
+function drawQuad() {
+  const cv = $('quad');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#0b1017';
+  ctx.fillRect(0, 0, W, H);
+
+  const P = 80;                         // 一个电周期像素
+  const quarter = P / 4;
+  const dirSource = sim.trueRpmL !== 0 ? sim.trueRpmL : sim.trueRpmR;
+  const dir = Math.sign(dirSource);
+  const phase = ((sim.phase % P) + P) % P;
+
+  const drawWave = (offset, color, baseY, label) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let x = 40; x <= W - 10; x++) {
+      const p = ((x - 40 + phase + offset) % P + P) % P;
+      const high = p < P / 2;
+      const y = high ? baseY - 34 : baseY;
+      if (x === 40) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.font = '13px Consolas, monospace';
+    ctx.fillText(label, 12, baseY - 10);
+  };
+
+  drawWave(0, '#22d3ee', 70, 'A');
+  drawWave(dir >= 0 ? quarter : -quarter, '#a78bfa', 150, 'B');
+
+  ctx.strokeStyle = '#1b2735';
+  ctx.beginPath();
+  ctx.moveTo(40, 40);
+  ctx.lineTo(40, 160);
+  ctx.stroke();
+
+  $('quadDir').textContent = dir > 0 ? '方向：正转（A 超前 B 90°，计数 +）'
+    : dir < 0 ? '方向：反转（B 超前 A 90°，计数 −）'
+    : '方向：停止';
+}
+
+/* 控件绑定 */
+$('rpmL').addEventListener('input', e => {
+  sim.trueRpmL = +e.target.value;
+  $('vRpmL').textContent = sim.trueRpmL;
+});
+$('rpmR').addEventListener('input', e => {
+  sim.trueRpmR = +e.target.value;
+  $('vRpmR').textContent = sim.trueRpmR;
+});
+$('sampleMs').addEventListener('change', e => {
+  sim.sampleMs = +e.target.value;
+  sim.lastSampleT = sim.upMs;
+  sim.lastPosL = sim.posL;
+  sim.lastPosR = sim.posR;
+});
+$('gz').addEventListener('input', e => {
+  sim.gzTrue = +e.target.value;
+  $('vGz').textContent = sim.gzTrue.toFixed(1);
+});
+$('bias').addEventListener('input', e => {
+  sim.bias = +e.target.value;
+  $('vBias').textContent = sim.bias.toFixed(1);
+});
+$('noise').addEventListener('change', e => { sim.noise = e.target.checked; });
+$('unplug').addEventListener('change', e => { sim.unplug = e.target.checked; });
+$('pause').addEventListener('click', e => {
+  sim.running = !sim.running;
+  e.target.textContent = sim.running ? '暂停' : '继续';
+  e.target.classList.toggle('primary', sim.running);
+});
+$('zero').addEventListener('click', () => {
+  sim.posL = sim.posR = 0;
+  sim.fracL = sim.fracR = 0;
+  sim.lastPosL = sim.lastPosR = 0;
+  sim.lastSampleT = sim.upMs;
+  sim.angle = 0;
+  sim.histRpmL = []; sim.histRpmR = []; sim.histGz = []; sim.histAngle = [];
+});
+
+setInterval(simTick, 20);
+setInterval(() => {
+  updateLcd();
+  drawQuad();
+  drawChart($('chartRpm'), [
+    { data: sim.histRpmL, color: '#4ade80' },
+    { data: sim.histRpmR, color: '#fbbf24' }
+  ], -220, 220, 'rpm');
+  drawChart($('chartGz'), [
+    { data: sim.histGz, color: '#22d3ee' },
+    { data: sim.histAngle.map(v => v * 3), color: '#f87171' }
+  ], -320, 320, '°/s');
+}, 100);
+
+/* =====================================================================
+   ② 串口示波器
+   ===================================================================== */
+const ser = {
+  port: null, reader: null, running: false,
+  buffer: '', header: null,
+  rows: [], histRpmL: [], histRpmR: [], histGz: [],
+  demo: false, demoTimer: null
+};
+
+function serStatus(msg, kind) {
+  const el = $('serStatus');
+  el.textContent = msg;
+  el.className = 'status' + (kind ? ' ' + kind : '');
+}
+
+function parseLine(line) {
+  line = line.trim();
+  if (!line || line.startsWith('#')) return;
+  if (/[A-Za-z_]/.test(line) && line.includes(',')) {   // 表头或启动信息
+    if (line.includes('rpmL')) ser.header = line.split(',');
+    return;
+  }
+  const parts = line.split(',');
+  if (parts.length < 12) return;
+  const n = parts.map(Number);
+  if (n.some(v => Number.isNaN(v))) return;
+
+  const row = {
+    t: n[0], posL: n[1], posR: n[2], rpmL: n[3], rpmR: n[4],
+    gx: n[5], gy: n[6], gz: n[7], ax: n[8], ay: n[9], az: n[10],
+    temp: n[11], bmi: n[12] === undefined ? 1 : n[12]
+  };
+  applyRow(row);
+}
+
+function applyRow(row) {
+  ser.rows.push(row);
+  if (ser.rows.length > 5000) ser.rows.shift();
+
+  pushHist(ser.histRpmL, row.rpmL);
+  pushHist(ser.histRpmR, row.rpmR);
+  pushHist(ser.histGz, row.gz);
+
+  $('sPos').textContent = Math.round(row.posL) + ' / ' + Math.round(row.posR);
+  $('sRpmL').textContent = row.rpmL.toFixed(2);
+  $('sRpmR').textContent = row.rpmR.toFixed(2);
+  $('sGz').textContent = row.gz.toFixed(1);
+  $('sAz').textContent = Math.round(row.az);
+  $('sTemp').textContent = row.temp.toFixed(1);
+
+  const log = $('serLog');
+  const text = ser.header
+    ? 'posL=' + row.posL + ' posR=' + row.posR + '  rpmL=' + row.rpmL.toFixed(2) +
+      '  rpmR=' + row.rpmR.toFixed(2) + '  gz=' + row.gz.toFixed(2) + '  bmi=' + row.bmi
+    : '[' + row.t + '] rpmL=' + row.rpmL.toFixed(2) + ' rpmR=' + row.rpmR.toFixed(2);
+  log.textContent = (text + '\n' + log.textContent).split('\n').slice(0, 40).join('\n');
+
+  drawChart($('serRpm'), [
+    { data: ser.histRpmL, color: '#4ade80' },
+    { data: ser.histRpmR, color: '#fbbf24' }
+  ], -220, 220, 'rpm');
+  drawChart($('serGz'), [{ data: ser.histGz, color: '#22d3ee' }], -320, 320, '°/s');
+}
+
+async function connectSerial() {
+  if (!('serial' in navigator)) {
+    serStatus('这个浏览器没有 Web Serial。请用 Chrome / Edge（localhost 或 https），或点“演示数据”。', 'err');
+    return;
+  }
+  try {
+    ser.port = await navigator.serial.requestPort();
+    await ser.port.open({ baudRate: 115200 });
+    ser.running = true;
+    ser.buffer = '';
+    serStatus('已连接，等待数据…（115200 8N1）', 'ok');
+    readLoop();
+  } catch (e) {
+    serStatus('连接失败：' + e.message, 'err');
+  }
+}
+
+async function readLoop() {
+  const decoder = new TextDecoder();
+  while (ser.running && ser.port && ser.port.readable) {
+    ser.reader = ser.port.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await ser.reader.read();
+        if (done) break;
+        ser.buffer += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = ser.buffer.indexOf('\n')) >= 0) {
+          const line = ser.buffer.slice(0, idx).replace(/\r/g, '');
+          ser.buffer = ser.buffer.slice(idx + 1);
+          parseLine(line);
+        }
+      }
+    } catch (e) {
+      if (ser.running) serStatus('读取中断：' + e.message, 'err');
+    } finally {
+      try { ser.reader.releaseLock(); } catch (e) {}
+      ser.reader = null;
+    }
+  }
+}
+
+async function disconnectSerial() {
+  ser.running = false;
+  try { if (ser.reader) await ser.reader.cancel(); } catch (e) {}
+  try { if (ser.port) await ser.port.close(); } catch (e) {}
+  ser.port = null;
+  serStatus('已断开。');
+}
+
+function startDemo() {
+  if (ser.demo) {
+    clearInterval(ser.demoTimer);
+    ser.demo = false;
+    $('btnDemo').textContent = '演示数据';
+    serStatus('演示已停止。');
+    return;
+  }
+  ser.demo = true;
+  $('btnDemo').textContent = '停止演示';
+  serStatus('演示模式：数据来自虚拟台架，用来预演示波器效果。', 'ok');
+  let t = 0;
+  ser.demoTimer = setInterval(() => {
+    t += 100;
+    applyRow({
+      t: t, posL: Math.round(sim.posL), posR: Math.round(sim.posR),
+      rpmL: sim.rpmL, rpmR: sim.rpmR,
+      gx: 0, gy: 0, gz: sim.gzMeas,
+      ax: 0, ay: 0, az: sim.accZ,
+      temp: 25.3, bmi: sim.unplug ? 0 : 1
+    });
+  }, 100);
+}
+
+function exportCsv() {
+  if (!ser.rows.length) { serStatus('还没有数据可以导出。'); return; }
+  const head = 't_ms,posL,posR,rpmL,rpmR,gx,gy,gz,ax,ay,az,temp,bmi';
+  const body = ser.rows.map(r =>
+    [r.t, r.posL, r.posR, r.rpmL.toFixed(2), r.rpmR.toFixed(2),
+     r.gx.toFixed(2), r.gy.toFixed(2), r.gz.toFixed(2),
+     r.ax, r.ay, r.az, r.temp.toFixed(1), r.bmi].join(',')
+  ).join('\n');
+  const blob = new Blob([head + '\n' + body + '\n'], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sensor-log.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+$('btnConnect').addEventListener('click', connectSerial);
+$('btnDisconnect').addEventListener('click', disconnectSerial);
+$('btnDemo').addEventListener('click', startDemo);
+$('btnExport').addEventListener('click', exportCsv);
+
+/* =====================================================================
+   ③ 随堂测验
+   ===================================================================== */
+const questions = [
+  {
+    q: '输出轴一圈 280 计数，测速周期 100ms，某周期计数增加 47，转速约为多少？',
+    opts: ['47 r/min', '70 r/min', '100.7 r/min', '280 r/min'],
+    answer: 2,
+    why: 'rpm = Δcount × 60000 / (280 × Δt_ms) = 47 × 60000 / (280 × 100) ≈ 100.7。先换算成“每分钟转几圈”，再乘 60 秒。'
+  },
+  {
+    q: '屏幕刷新时，为什么数值要用固定宽度（补空格）输出？',
+    opts: ['为了好看', '为了覆盖旧字符，避免重影', 'SPI 要求固定长度', '防止屏幕烧屏'],
+    answer: 1,
+    why: 'LCD_DisplayString 每个字符都会连同背景一起画，长度变短时旧字符会留在右边。补空格或 Fill_Space 模式能让新内容完整覆盖旧内容。'
+  },
+  {
+    q: 'BMI160 水平静止时，加速度 Z 轴读到约 1000mg，说明什么？',
+    opts: ['芯片坏了', '量程与换算系数正确，芯片在正常出数', '加速度计没启动', 'Z 轴装反了'],
+    answer: 1,
+    why: '重力约 1g = 1000mg。Z 轴朝上且静止时读数接近 +1000mg，是加速度计最经典的自检方法；若约 500mg，多半是量程系数差 2 倍。'
+  },
+  {
+    q: '陀螺仪静止不动，读数却不是 0，最可能的原因是？',
+    opts: ['SPI 时钟太快', '零偏（bias）', '量程选错', '温度太高'],
+    answer: 1,
+    why: 'MEMS 陀螺仪都有零偏，静止时输出一个小电压对应的非零码值。上电校准就是静止采一段求平均，之后每次减去它。'
+  },
+  {
+    q: '主循环里为什么用 Encoder_GetDelta() 累加位置，而不是直接读 16 位 CNT？',
+    opts: ['CNT 读得慢', 'CNT 会回绕，直接读会跳变', 'GetDelta 更省电', 'CNT 没有符号'],
+    answer: 1,
+    why: 'TIM 的 CNT 是 16 位，转过 32767 后会翻到 -32768。用“本周期增量”在 32 位变量里累加，才能得到不回绕的总位置。'
+  },
+  {
+    q: 'BMI160_IsDataReady() 的作用是？',
+    opts: ['复位芯片', '查询 STATUS 的 drdy 位，避免读到重复数据', '设置量程', '打开 SPI'],
+    answer: 1,
+    why: '它读 STATUS(0x03)，检查 acc_drdy(bit6) 和 gyr_drdy(bit7)。两位都为 1 才说明有一帧新数据，直接读数据寄存器可能拿到上一帧。'
+  },
+  {
+    q: 'BMI160 的 CS 为什么必须外部上拉？',
+    opts: ['提高 SPI 速度', '上电瞬间 CSB 电平决定芯片进 SPI 还是 I2C', '防止静电', '给芯片供电'],
+    answer: 1,
+    why: 'BMI160 在上电时会采样 CSB：高电平进 I2C，低电平进 SPI（不同批次定义略有差异，但都依赖上电电平）。MCU 复位期间引脚高阻，没有上拉就可能进错模式。'
+  },
+  {
+    q: '做控制时，为什么不能靠在循环里写 Delay_ms(100) 来控制多个任务？',
+    opts: ['Delay 会阻塞，一个任务慢会拖累其他任务', 'Delay 的精度永远不够', 'Delay 会增加 Flash 占用', 'Delay 只能调用一次'],
+    answer: 0,
+    why: 'Delay 是阻塞的：等待期间 CPU 什么也做不了。控制环 5ms、显示 100ms 时必须用时间戳“到点执行”，让慢任务不拖累快任务。本讲稿的演示只做读 + 显示，所以用 Delay 最直观。'
+  },
+  {
+    q: '陀螺仪量程 ±500dps 时灵敏度 65.6 LSB/dps，原始码值 656 对应多少 °/s？',
+    opts: ['0.1 °/s', '1 °/s', '10 °/s', '100 °/s'],
+    answer: 2,
+    why: '656 ÷ 65.6 = 10 °/s。换算就是“原始码值 ÷ 灵敏度”，驱动里用定点数 raw × 15625 / 1024 实现同一件事。'
+  },
+  {
+    q: '240 像素宽的屏幕用 8 像素宽的 ASCII 字体，一行最多显示多少个字符？',
+    opts: ['15 个', '24 个', '30 个', '40 个'],
+    answer: 2,
+    why: '240 ÷ 8 = 30。LCD_DisplayString 在 x 超过屏幕宽度时就停止，所以超长字符串会被直接截断，不会换行。'
+  }
+];
+
+let answered = 0, correct = 0;
+
+function renderQuiz() {
+  const grid = $('quizGrid');
+  questions.forEach((item, qi) => {
+    const card = document.createElement('div');
+    card.className = 'q';
+    const p = document.createElement('p');
+    p.innerHTML = '<span class="idx">' + (qi + 1) + '.</span>' + item.q;
+    card.appendChild(p);
+
+    item.opts.forEach((opt, oi) => {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      b.textContent = String.fromCharCode(65 + oi) + '. ' + opt;
+      b.addEventListener('click', () => {
+        if (card.classList.contains('done')) return;
+        card.classList.add('done');
+        answered++;
+        if (oi === item.answer) {
+          b.classList.add('good');
+          correct++;
+        } else {
+          b.classList.add('bad');
+          card.querySelectorAll('.opt')[item.answer].classList.add('good');
+        }
+        $('score').textContent = correct + ' / ' + answered;
+      });
+      card.appendChild(b);
+    });
+
+    const why = document.createElement('div');
+    why.className = 'why';
+    why.textContent = '解析：' + item.why;
+    card.appendChild(why);
+    grid.appendChild(card);
+  });
+}
+renderQuiz();
+
+/* ---- 让 480×480 的屏幕镜像随容器缩放 ---- */
+function fitLcd() {
+  const frame = document.querySelector('.lcd-frame');
+  const lcd = $('lcd');
+  if (!frame || !lcd) return;
+  const s = frame.clientWidth / 480;
+  if (s <= 0) return;
+  lcd.style.transform = 'scale(' + s + ')';
+}
+window.addEventListener('resize', fitLcd);
+
+/* 初始化一次界面 */
+fitLcd();
+updateLcd();
+drawQuad();
+drawChart($('serRpm'), [], -220, 220, 'rpm');
+drawChart($('serGz'), [], -320, 320, '°/s');
+const initialTab = location.hash.replace('#', '');
+if (['sim', 'serial', 'quiz', 'ref'].indexOf(initialTab) >= 0) activateTab(initialTab);
+</script>
+</body>
+</html>

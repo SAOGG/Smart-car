@@ -1,0 +1,2 @@
+# Preserve the SHA-256 of the board-tested release firmware.
+STM32F407_camera_30fps_boot_recovery.hex binary
