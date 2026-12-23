@@ -98,3 +98,56 @@ Keil 全编译（Rebuild）：**0 Error(s), 0 Warning(s)**
 - **输出文件名**是 `STM32F429.axf`（工程从 F429 例程复制而来），不影响运行，可在 Target → Output 里改名。
 - **`Drive\Include\GPIO.h`** 里 `LED_ON/LED_OFF/LED_Toggle` 用了未定义的 `LED1_PORT/LED1_PIN`，
   目前没人用所以能编译，一旦使用就会报错。
+
+---
+
+## 九、核心板“插线 SPI-LCD” 5 针接口（当前默认，3 线 9 位模式）
+
+核心板 USB-C 旁边的黄色 5 针排针（丝印 CLK / DIO / CS / GND / +5V）用于插线连接 1.54 寸 240x240 ST7789 小屏。它只有 3 根信号线，没有 DC 和背光引脚，所以走 ST7789 的 3 线 9 位串行接口：每个字节 = 1 位 D/C（0=命令，1=数据）+ 8 位数据，高位在前。
+
+接线（直插，无需改线）：
+
+| 插线屏 5 针 | STM32 | 说明 |
+|---|---|---|
+| CLK | PB3 | SPI3_SCK（AF6），21MHz |
+| DIO | PB5 | SPI3_MOSI（AF6），单线只发 |
+| CS | PA15 | 普通 GPIO 输出，低有效 |
+| GND | GND | 地 |
+| +5V | +5V | 模块电源（排针丝印 +5V） |
+
+驱动开关在 `Lib/lcd/Include/lcd_spi_154.h`：
+
+```c
+#define LCD_SPI_3WIRE   1   /* 1=插线 5 针 3 线 9 位（默认）；0=旧 FPC 4 线（要 DC=PD13、BLK=PD12） */
+```
+
+实现要点（`lcd_spi_154.c`）：
+
+- `LCD_3Wire_SendByte(dc, data)`：STM32F4 的 SPI 只有 8/16 位帧，用 8 位 SPI 连发 2 个字节 = `(dc<<7)|(data>>1)`、`data<<7`，取前 9 个时钟作为 9 位帧；发完立刻拉高 CS，把多余 7 个时钟丢掉。命令、参数、画点走这个“单字节模式”。
+- `LCD_3Wire_PackData8()`：把 8 个数据字节拼成 9 个线上字节（8 x 9bit = 72bit）连续发送，CS 全程拉低，用于清屏、填充、字符和灰度图批量刷屏，速度接近单字节模式的 1.8 倍。
+- 插线屏没有 RES 引脚：`SPI_LCD_Init()` 先等 50ms，发 `0x01`（SWRESET）后再等 150ms，然后执行原初始化序列。
+- 3 线模式下适配了常用接口：`SPI_LCD_Init`、`LCD_Clear`、`LCD_ClearRect`、`LCD_FillRect`、`LCD_DisplayString`（ASCII 字库）、`LCD_DrawPoint`、`LCD_DisplayGray8`、`LCD_DisplayGray8Rotated`；带 DMA 的 `LCD_Display*Lines` / `*Edges` 接口仍是 4 线专用，本工程没有调用。
+- 3 线模式不配置也不使用 DC(PD13)、BLK(PD12)，不占其它 IO。
+
+### 摄像头初始化监视（MY/main.c + lcd_camera_page.c）
+
+上电顺序改为：`Delay_Init -> DebugUart_Init -> CameraPage_Init（LCD）-> Board_Init -> BMI160 -> CAM_Init`。LCD 先初始化，所以摄像头出问题时屏幕也能直接显示：
+
+| 屏幕显示 | 含义 |
+|---|---|
+| `CAMERA MONITOR` / `LCD: SPI3 3WIRE 240x240` / `CAM: INITIALIZING...` | LCD 已工作，正在初始化摄像头 |
+| `CAMERA INIT OK` / `SIZE 160x120 GRAY8` / `WAIT FIRST FRAME...` | 摄像头初始化成功，等待第一帧（随后自动切到参数页） |
+| `CAMERA INIT FAILED` / `ERR CODE nn` / 错误名（如 `SCCB NO ACK`、`ID MISMATCH`）/ `SYSTEM HALTED`（红色） | 摄像头初始化失败，停在此页；串口同时打印 `CAM INIT FAILED err=...` |
+| `CAMERA SIZE FAILED` / `GOT ...` / `BUF ... NEED 19200` / `SELECT 160x120 GRAY8`（红色） | 摄像头已应答，但输出尺寸/格式不是 160x120 Gray8 |
+
+初始化成功后主循环每 200ms 调 `CameraPage_Update()` 显示原来的摄像头参数页（灰度预览 + 21 行中心红点 + ROWS/CONF/ERR/HEAD/MODE/SPD/THR/帧龄/校准）；只要看到这一页，就说明摄像头初始化已经成功。
+
+`CameraPage_BootScreen(head, l1..l4, head_color, body_color)` 可随时在 main 里复用，显示 1 行标题（最多 19 字符）+ 4 行正文（每行最多 30 字符），全是 ASCII。
+
+### 上电看不到屏幕内容时排查顺序
+
+1. 确认 5 根线顺序：排针丝印 `CLK / DIO / CS / GND / +5V`，屏幕模块同名对接（模块 SCL 接 CLK，SDA/DIN 接 DIO，VCC 接 +5V，GND 接 GND）。插反、错位会白屏或不亮。
+2. 断电用万用表通断档确认核心板 CLK<->PB3、DIO<->PB5、CS<->PA15 没有接反/断路；若核心板 5 针座实际走了别的 IO，以实测为准改 `lcd_spi_154.h` 里的引脚宏。
+3. 确认 `LCD_SPI_3WIRE` 是 1；只有旧的 8 针 4 线 FPC 屏才改 0，并接 DC=PD13、BLK=PD12。
+4. 屏幕完全不亮先看背光：插线屏背光由模块自己常亮，不亮查 +5V/GND。
+5. 背光亮但白屏/花屏：先把 `SPI_BaudRatePrescaler_2`（21MHz）改成 `SPI_BaudRatePrescaler_4` 降速验证；再核对模块是否为 ST7789 240x240、3 线 9 位。

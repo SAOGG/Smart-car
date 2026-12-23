@@ -138,7 +138,7 @@
           </Flash1>
           <bUseTDR>1</bUseTDR>
           <Flash2>BIN\UL2CM3.DLL</Flash2>
-          <Flash3></Flash3>
+          <Flash3>"" ()</Flash3>
           <Flash4></Flash4>
           <pFcarmOut></pFcarmOut>
           <pFcarmGrp></pFcarmGrp>
@@ -336,7 +336,7 @@
               <MiscControls>--c99</MiscControls>
               <Define>USE_STDPERIPH_DRIVER,STM32F40_41xxx,</Define>
               <Undefine></Undefine>
-              <IncludePath>..\STM32\CMSIS\Device\ST\STM32F4xx\Include;..\STM32\CMSIS\Include;..\STM32\STM32F4xx_StdPeriph_Driver\inc;..\MY;..\Code;..\Lib\system\Include;..\Lib\cam\Include;..\Lib\motor\Include;..\Board;..\Lib\imu\Include</IncludePath>
+              <IncludePath>..\STM32\CMSIS\Device\ST\STM32F4xx\Include;..\STM32\CMSIS\Include;..\STM32\STM32F4xx_StdPeriph_Driver\inc;..\MY;..\Code;..\Lib\system\Include;..\Lib\cam\Include;..\Lib\motor\Include;..\Board;..\Lib\imu\Include;..\Lib\lcd\Include;..\Lib\radio\Include</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -599,9 +599,51 @@
         </Group>
         <Group>
           <GroupName>lcd</GroupName>
+          <Files>
+            <File>
+              <FileName>lcd_fonts.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Lib\lcd\Source\lcd_fonts.c</FilePath>
+            </File>
+            <File>
+              <FileName>lcd_image.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Lib\lcd\Source\lcd_image.c</FilePath>
+            </File>
+            <File>
+              <FileName>lcd_spi_154.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Lib\lcd\Source\lcd_spi_154.c</FilePath>
+            </File>
+            <File>
+              <FileName>lcd_camera_page.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Lib\lcd\Source\lcd_camera_page.c</FilePath>
+            </File>
+            <File>
+              <FileName>lcd_fonts.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Lib\lcd\Include\lcd_fonts.h</FilePath>
+            </File>
+            <File>
+              <FileName>lcd_image.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Lib\lcd\Include\lcd_image.h</FilePath>
+            </File>
+            <File>
+              <FileName>lcd_spi_154.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Lib\lcd\Include\lcd_spi_154.h</FilePath>
+            </File>
+            <File>
+              <FileName>lcd_camera_page.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\Lib\lcd\Include\lcd_camera_page.h</FilePath>
+            </File>
+          </Files>
         </Group>
         <Group>
-          <GroupName>New Group</GroupName>
+          <GroupName>radio</GroupName>
         </Group>
       </Groups>
     </Target>

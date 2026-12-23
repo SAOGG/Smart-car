@@ -8,10 +8,10 @@
 #define CAR_COUNTS_PER_REV      280.0f /* 计数/轮圈，填实测正值；越大，同样脉冲算出的速度和里程越小。 */
 /* 速度用米每秒，加减速用米每二次方秒，占空比用 0～1 的比例。 */
 /* 以下建议值仅用于低速试调，须按实车结果调整。 */
-#define CAR_SPEED_STRAIGHT      0.20f /* m/s，初次落地试 0.10～0.15；增大提高直线速度，也缩短纠偏时间。 */
-#define CAR_SPEED_CORNER        0.10f /* m/s，建议 0.08～0.12；减小给折角纠偏留更多时间，过低可能爬不动。 */
-#define CAR_SPEED_CROSS         0.10f /* m/s，建议 0.08～0.12；减小更从容，过低可能先触发十字超时。 */
-#define CAR_SPEED_MAX           0.35f /* m/s，初试 0.20～0.25；越大，两轮混合后允许的最高目标越高。 */
+#define CAR_SPEED_STRAIGHT      0.12f /* m/s，首跑低速 0.10～0.12；跑稳后再升到 0.15～0.20。 */
+#define CAR_SPEED_CORNER        0.08f /* m/s，首跑 0.08；减小给折角纠偏留更多时间，过低可能爬不动。 */
+#define CAR_SPEED_CROSS         0.08f /* m/s，首跑 0.08；减小更从容，过低可能先触发十字超时。 */
+#define CAR_SPEED_MAX           0.25f /* m/s，首跑上限 0.20～0.25；越大，两轮混合后允许的最高目标越高。 */
 #define CAR_ACCEL_MPS2          0.30f /* m/s²，建议 0.20～0.40；越大起步越快，过大易打滑。 */
 #define CAR_DECEL_MPS2          0.80f /* m/s²，建议 0.50～1.00；越大降档越快，故障停车另行处理。 */
 #define CAR_DUTY_MAX            0.35f /* 0～1，架空初试 0.10～0.15；越大驱动力越强。低于无反馈占空比门槛时该保护无法触发。 */
@@ -28,7 +28,7 @@
 #define CAR_CROSS_MAX_MS        1800U /* ms，先保留 1800；越大允许通过更久，和里程限值任一超限即停车。 */
 #define CAR_CROSS_MAX_M         0.25f /* m，先保留 0.25；越大允许在十字模式下走更远，按实际路口标定。 */
 #define CAR_CROSS_COOLDOWN_M    0.08f /* m，先保留 0.08；越大越能防同一路口重复触发，也可能漏掉紧邻的路口。 */
-#define CAR_MIN_CONFIDENCE      0.45f /* 0～1，建议 0.40～0.55；越大筛选越严，也越易因遮挡判丢线。 */
+#define CAR_MIN_CONFIDENCE      0.35f /* 0～1，首跑放宽到 0.35 便于起步/少误停；稳定后建议 0.40～0.55。 */
 #define CAR_CROSS_EXIT_ERROR    0.20f /* 归一化横偏，建议 0.15～0.25（约 12～20 px）；越大越容易接受偏离的出口。 */
 #define CAR_CROSS_ENTRY_FWD_M   0.015f /* m，先保留 0.015；越大越晚开始确认出口。 */
 #define CAR_CROSS_LOST_MS       250U  /* ms，先保留 250；越大越能容忍十字遮挡，但无有效线时走得更久。 */
