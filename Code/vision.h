@@ -4,6 +4,9 @@
 #define VISION_W 160
 #define VISION_H 120
 #define VISION_ROWS 21
+/* 首跑关闭十字识别：低对比度/激进阈值下远端暗区容易被当成横线，误进 TRACK_CROSS 后触发 CROSS_TIMEOUT 停车。
+   基础巡线跑稳后再改回 1。 */
+#define VISION_CROSS_ENABLE 0
 typedef struct {
     uint8_t white_line;
     uint8_t threshold;

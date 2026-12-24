@@ -82,7 +82,8 @@ void Vision_Process(VisionContext *v, const VisionConfig *c,
     r->valid_rows = (uint8_t)valid_count;
     r->confidence = valid_count / (float)VISION_ROWS;
     /* 近处中心给横向偏差，近远中心之差给方向偏差；两段都需要有效扫描行。 */
-    if (near_count >= 2 && far_count >= 2 && valid_count >= 8) {
+    /* 激进试跑：近/远端各只要 1 行、总计 5 行有效就认定找到线（原为 2/2/8）。 */
+    if (near_count >= 1 && far_count >= 1 && valid_count >= 5) {
         near_sum /= near_count; near_y /= near_count;
         far_sum /= far_count; far_y /= far_count;
         r->error_x = (near_sum - c->reference_x) / (VISION_W * 0.5f);
@@ -90,9 +91,9 @@ void Vision_Process(VisionContext *v, const VisionConfig *c,
         r->valid = 1;
         v->last_near_x = near_sum; v->have_previous = 1;
         r->corner_candidate = (uint8_t)(fabsf(r->heading) > 0.35f);
-        r->cross_candidate = (uint8_t)(wide_rows >= 2 && wide_rows <= 8 &&
+        r->cross_candidate = (uint8_t)(VISION_CROSS_ENABLE && wide_rows >= 2 && wide_rows <= 8 &&
                                       first_row < 7 && last_row >= 14);
-    } else if (near_count >= 4 && far_count < 2 && wide_rows == 0 && branch_rows >= 2) {
+    } else if (near_count >= 2 && far_count < 1 && wide_rows == 0 && branch_rows >= 2) {
         near_sum /= near_count;
         r->error_x = (near_sum - c->reference_x) / (VISION_W * 0.5f);
         r->valid = 1;

@@ -8,6 +8,10 @@
 static Car car;
 static volatile uint32_t milliseconds;
 static uint16_t previous1, previous2;
+/* 架空电机自检：bench_on 为 1 时 TIM7 跳过状态机，直接输出 bench_duty，倒计时到 0 自动停。 */
+static volatile uint8_t  bench_on;
+static volatile float    bench_duty;
+static volatile uint32_t bench_left_ms;
 
 void Board_Init(void)
 {
@@ -45,6 +49,14 @@ void TIM7_IRQHandler(void)
     TIM_ClearITPendingBit(TIM7, TIM_IT_Update);
     milliseconds += 5U;
     n1 = (uint16_t)TIM5->CNT; n2 = (uint16_t)TIM1->CNT;
+    if (bench_on) {
+        /* 架空自检：不走状态机，直接给占空比；同步编码器计数避免退出瞬间的大差分。 */
+        previous1 = n1; previous2 = n2;
+        if (bench_left_ms > 5U) { bench_left_ms -= 5U; }
+        else { bench_left_ms = 0U; bench_on = 0U; Motor8236_Set(0.0f, 0.0f); return; }
+        Motor8236_Set(bench_duty * BOARD_MOTOR1_SIGN, bench_duty * BOARD_MOTOR2_SIGN);
+        return;
+    }
     /* 先按 16 位回绕做差，再转成有符号数保留车轮方向。 */
     d1 = (int16_t)(uint16_t)(n1 - previous1);
     d2 = (int16_t)(uint16_t)(n2 - previous2);
@@ -82,7 +94,23 @@ int Board_Start(void)
 void Board_Stop(void)
 {
     uint32_t mask = __get_PRIMASK();
-    __disable_irq(); Car_Stop(&car); Motor8236_Set(0.0f, 0.0f); __set_PRIMASK(mask);
+    __disable_irq();
+    bench_on = 0U; bench_duty = 0.0f; bench_left_ms = 0U;
+    Car_Stop(&car); Motor8236_Set(0.0f, 0.0f);
+    __set_PRIMASK(mask);
+}
+void Board_BenchSpin(float duty, uint32_t duration_ms)
+{
+    uint32_t mask = __get_PRIMASK();
+    if (duty > 0.30f) duty = 0.30f;
+    if (duty < -0.30f) duty = -0.30f;
+    __disable_irq();
+    Car_Stop(&car);
+    bench_duty = duty;
+    bench_left_ms = duration_ms;
+    bench_on = (duration_ms > 5U) ? 1U : 0U;
+    Motor8236_Set(0.0f, 0.0f);
+    __set_PRIMASK(mask);
 }
 void Board_GetStatus(BoardStatus *s)
 {

@@ -144,7 +144,7 @@ void LCD_SPI_Config(void)
 
 // SPI3 挂载在APB1总线，总线时钟42MHz	
 // 设置为2分频，得到21MHz的SPI驱动时钟
-	SPI_InitStructure.SPI_BaudRatePrescaler 	= SPI_BaudRatePrescaler_2;	// 2分频
+	SPI_InitStructure.SPI_BaudRatePrescaler 	= SPI_BaudRatePrescaler_4;	// 4分频=10.5MHz（杜邦线更稳；跑通后可改回 2 分频 21MHz）
 	
 	SPI_InitStructure.SPI_FirstBit 				= SPI_FirstBit_MSB;			// 先发送高位
 	SPI_InitStructure.SPI_CRCPolynomial 		= 7;								// CRC校验项，这里用不到
@@ -383,14 +383,12 @@ void SPI_LCD_Init(void)
  	LCD_GPIO_Config();	// 初始化IO口
 	LCD_SPI_Config();		// 初始化SPI配置
 	
-#if LCD_SPI_3WIRE
-	/* 插线 5 针屏没有引出 RES 引脚：上电先等模块电源稳定，再发一次 SWRESET 软件复位 */
+	/* 8 针屏 RES 直接接 3.3V（没有接 MCU 引脚）：先等电源稳定，再发一次 SWRESET 软件复位 */
 	LCD_Delay(50);
+	LCD_CS_L;					// 4 线模式下命令/数据不会自己拉 CS，先选中
 	LCD_WriteCommand(0x01);		// SWRESET 软件复位
 	LCD_Delay(150);				// 等待复位完成（ST7789 要求 120ms 以上）
-#else
-	LCD_Delay(5);		   // 屏幕刚完成复位时（包括上电复位），需要等待5ms才能发送指令
-#endif	
+	LCD_CS_H;
 	LCD_CS_L;	// 片选拉低，使能IC，开始通信
 
  	LCD_WriteCommand(0x36);       // 显存访问控制 指令，用于设置访问显存的方式
